@@ -1,0 +1,7 @@
+configuration:
+  online_research_enabled:
+    name: Enable online maintenance research
+    description: Researches oil service intervals, specifications, and recalls in the background.
+  ha_api_token:
+    name: Optional API Bearer token
+    description: Protects /api/ha/* sensor endpoints with a Bearer token (leave empty for open LAN access).

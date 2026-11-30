@@ -1,0 +1,52 @@
+{
+  "expo": {
+    "name": "Autowerk",
+    "slug": "autowerk-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "scheme": "autowerk",
+    "newArchEnabled": true,
+    "splash": {
+      "backgroundColor": "#0f172a"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "de.autowerk.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Autowerk benötigt Zugriff auf die Kamera, um Werkstattrechnungen, TÜV-Berichte und Nachweise direkt im Service-Ordner zu speichern.",
+        "NSPhotoLibraryUsageDescription": "Autowerk benötigt Zugriff auf deine Fotos, um Scans und Dokumente in deinen Service-Ordner hochzuladen.",
+        "NSLocalNetworkUsageDescription": "Autowerk verbindet sich im lokalen WLAN direkt mit deinem privaten Autowerk-Server.",
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
+      }
+    },
+    "android": {
+      "package": "de.autowerk.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#1d4ed8"
+      },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.READ_MEDIA_IMAGES"
+      ],
+      "usesCleartextTraffic": true
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Autowerk nutzt die Kamera zum Abfotografieren von Werkstattrechnungen und TÜV-Berichten.",
+          "photosPermission": "Autowerk nutzt deine Fotomediathek zum Hochladen gespeicherter Rechnungen und Scans."
+        }
+      ],
+      [
+        "expo-document-picker",
+        {
+          "iCloudContainerEnvironment": "Production"
+        }
+      ]
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+services:
+  autowerk:
+    build: .
+    container_name: autowerk
+    restart: unless-stopped
+    ports:
+      - "3140:3140"
+    environment:
+      - NODE_ENV=production
+      - PORT=3140
+      - AUTOWERK_DATA_DIR=/data
+      - TZ=Europe/Berlin
+    volumes:
+      - ./data:/data

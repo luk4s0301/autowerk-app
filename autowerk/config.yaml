@@ -1,0 +1,31 @@
+name: "Autowerk"
+version: "1.0.0"
+slug: "autowerk"
+description: "Lokaler Fahrzeug- & Wartungsassistent (Service-Ordner, Versicherung, TÜV, Bremsen, Reifen & Online-Recherche) inkl. API für iPhone- & Android-App"
+url: "https://github.com/luk4s0301/autowerk-app"
+image: "ghcr.io/luk4s0301/autowerk-{arch}"
+arch:
+  - aarch64
+  - amd64
+startup: services
+boot: auto
+init: false
+ingress: true
+ingress_port: 3140
+panel_icon: "mdi:car-wrench"
+panel_title: "Autowerk"
+ports:
+  3140/tcp: 3140
+ports_description:
+  3140/tcp: "Autowerk Web-Oberfläche & Server-API (für iPhone- & Android-App)"
+map:
+  - data:rw
+environment:
+  AUTOWERK_DATA_DIR: "/data"
+  PORT: "3140"
+options:
+  online_research_enabled: true
+  ha_api_token: ""
+schema:
+  online_research_enabled: bool
+  ha_api_token: str?

@@ -1,0 +1,102 @@
+name: Autowerk
+options:
+  bundleIdPrefix: de.autowerk
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: false
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: ""
+    IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+
+targets:
+  Autowerk:
+    type: application
+    platform: iOS
+    sources:
+      - path: Autowerk
+        excludes:
+          - Info.plist
+      - path: Shared
+    dependencies:
+      - target: AutowerkWidgets
+        embed: true
+    info:
+      path: Autowerk/Info.plist
+      properties:
+        CFBundleDisplayName: Autowerk
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleDevelopmentRegion: de
+        NSSupportsLiveActivities: true
+        NSSupportsLiveActivitiesFrequentUpdates: true
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+          NSAllowsArbitraryLoads: true
+        NSCameraUsageDescription: "Autowerk benötigt Kamerazugriff, um TÜV-Berichte, Rechnungen und Fahrzeugdokumente direkt zu fotografieren."
+        NSPhotoLibraryUsageDescription: "Autowerk benötigt Zugriff auf deine Fotos, um gescannte Belege im digitalen Service-Ordner abzulegen."
+        NSLocalNetworkUsageDescription: "Autowerk verbindet sich mit deinem lokalen Autowerk-Server im Heimnetzwerk (WLAN)."
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        LSApplicationQueriesSchemes:
+          - tel
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.autowerk.app
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        INFOPLIST_FILE: Autowerk/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+
+  AutowerkWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: AutowerkWidgets
+        excludes:
+          - Info.plist
+      - path: Shared
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+      - sdk: ActivityKit.framework
+    info:
+      path: AutowerkWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Autowerk Widgets
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleDevelopmentRegion: de
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.autowerk.app.widgets
+        INFOPLIST_FILE: AutowerkWidgets/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+
+schemes:
+  Autowerk:
+    build:
+      targets:
+        Autowerk: all
+        AutowerkWidgets: all
+    run:
+      config: Debug
+    archive:
+      config: Release

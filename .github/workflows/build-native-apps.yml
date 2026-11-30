@@ -1,0 +1,90 @@
+name: Build Native Autowerk Apps
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ios-app/**'
+      - 'android-app/**'
+      - '.github/workflows/build-native-apps.yml'
+
+jobs:
+  build-android-apk:
+    name: Build Android APK (Material You)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+
+      - name: JDK 17 einrichten
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle 8.11.1 einrichten
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Android Debug-APK bauen
+        working-directory: android-app
+        run: gradle assembleDebug --no-daemon
+
+      - name: APK für Sideloading benennen
+        working-directory: android-app
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk Autowerk-Android-MaterialYou.apk
+          ls -lh Autowerk-Android-MaterialYou.apk
+
+      - name: Android APK als Artefakt hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: Autowerk-Android-MaterialYou
+          path: android-app/Autowerk-Android-MaterialYou.apk
+          retention-days: 30
+
+  build-ios-ipa:
+    name: Build iOS IPA (Liquid Glass, Unsigned)
+    # Hinweis: Falls der Runner macos-26 auf deinem GitHub-Konto noch nicht verfügbar ist,
+    # funktioniert macos-15 ebenfalls problemlos.
+    runs-on: macos-26
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+
+      - name: XcodeGen installieren
+        run: brew install xcodegen
+
+      - name: Xcode-Projekt aus project.yml erzeugen
+        working-directory: ios-app
+        run: xcodegen generate
+
+      - name: Unsignierte iOS-App (.app) kompilieren
+        working-directory: ios-app
+        run: |
+          xcodebuild \
+            -project Autowerk.xcodeproj \
+            -scheme Autowerk \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: In Sideload-IPA verpacken (AltStore / SideStore / Sideloadly)
+        working-directory: ios-app
+        run: |
+          rm -rf Payload Autowerk-iOS-LiquidGlass.ipa
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Autowerk.app Payload/Autowerk.app
+          zip -r -y Autowerk-iOS-LiquidGlass.ipa Payload
+          ls -lh Autowerk-iOS-LiquidGlass.ipa
+
+      - name: iOS IPA als Artefakt hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: Autowerk-iOS-LiquidGlass
+          path: ios-app/Autowerk-iOS-LiquidGlass.ipa
+          retention-days: 30

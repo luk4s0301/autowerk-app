@@ -1,0 +1,7 @@
+configuration:
+  online_research_enabled:
+    name: Online-Wartungsrecherche aktivieren
+    description: Recherchiert im Hintergrund Ölservice-Intervalle, Ölnormen und bekannte Rückrufe.
+  ha_api_token:
+    name: Optionaler API-Schutz-Token
+    description: Schützt die /api/ha/* Sensorendpunkte mit einem Bearer-Token (leer lassen für offenen LAN-Zugriff).

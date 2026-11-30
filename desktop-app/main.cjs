@@ -3,8 +3,9 @@ const path = require('node:path');
 const fs = require('node:fs');
 const http = require('node:http');
 const net = require('node:net');
-const { fork } = require('node:child_process');
+const { fork, spawn } = require('node:child_process');
 
+const GITHUB_REPO = 'luk4s0301/autowerk-app';
 const CONFIG_PATH = path.join(app.getPath('userData'), 'autowerk-desktop-config.json');
 const LOCAL_DATA_DIR = path.join(app.getPath('userData'), 'data');
 
@@ -13,8 +14,199 @@ let tray = null;
 let localServerProcess = null;
 let localServerPort = null;
 let isQuitting = false;
+let isCheckingUpdates = false;
 let currentMode = 'setup'; // 'setup' | 'remote' | 'local'
 let activeUrl = null;
+
+function compareSemver(a, b) {
+  const pa = String(a || '0.0.0')
+    .replace(/^v/i, '')
+    .split('-')[0]
+    .split('.')
+    .map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || '0.0.0')
+    .replace(/^v/i, '')
+    .split('-')[0]
+    .split('.')
+    .map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length, 3);
+  for (let i = 0; i < len; i++) {
+    const da = pa[i] || 0;
+    const db = pb[i] || 0;
+    if (da > db) return 1;
+    if (da < db) return -1;
+  }
+  return 0;
+}
+
+async function downloadFileWithProgress(url, destPath, expectedSize) {
+  const res = await fetch(url, {
+    headers: { 'User-Agent': `Autowerk-Desktop/${app.getVersion()}` },
+    redirect: 'follow',
+  });
+  if (!res.ok || !res.body) {
+    throw new Error(`Download fehlgeschlagen (HTTP ${res.status}).`);
+  }
+  const totalBytes = Number(res.headers.get('content-length')) || expectedSize || 0;
+  let receivedBytes = 0;
+
+  const fileStream = fs.createWriteStream(destPath);
+  const reader = res.body.getReader();
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        receivedBytes += value.byteLength;
+        fileStream.write(Buffer.from(value));
+        if (mainWindow && !mainWindow.isDestroyed() && totalBytes > 0) {
+          mainWindow.setProgressBar(Math.min(0.99, receivedBytes / totalBytes));
+        }
+      }
+    }
+  } finally {
+    await new Promise((resolve) => fileStream.end(resolve));
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.setProgressBar(-1);
+    }
+  }
+
+  if (expectedSize && receivedBytes !== expectedSize) {
+    throw new Error(
+      `Download unvollständig (${receivedBytes} statt ${expectedSize} Bytes). Bitte erneut versuchen.`
+    );
+  }
+  return destPath;
+}
+
+async function checkForUpdates(interactive = false) {
+  if (isCheckingUpdates) return { status: 'busy' };
+  isCheckingUpdates = true;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`, {
+      headers: {
+        Accept: 'application/vnd.github+json',
+        'User-Agent': `Autowerk-Desktop/${app.getVersion()}`,
+      },
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+
+    if (!res.ok) {
+      throw new Error(`GitHub antwortete mit HTTP ${res.status}.`);
+    }
+    const release = await res.json();
+    const latestTag = String(release.tag_name || '').trim();
+    const currentVer = app.getVersion();
+
+    if (!latestTag || compareSemver(latestTag, currentVer) <= 0) {
+      if (interactive && mainWindow && !mainWindow.isDestroyed()) {
+        await dialog.showMessageBox(mainWindow, {
+          type: 'info',
+          title: 'Autowerk ist aktuell',
+          message: `Du nutzt bereits die neueste Version (v${currentVer}).`,
+          detail:
+            'Hinweis: Änderungen an der Web-Oberfläche werden bei Verbindung mit deinem Home-Assistant-Server automatisch live geladen.',
+        });
+      }
+      return { status: 'up-to-date', currentVersion: currentVer, latestVersion: latestTag || currentVer };
+    }
+
+    const isPortable = Boolean(process.env.PORTABLE_EXECUTABLE_DIR);
+    const assets = Array.isArray(release.assets) ? release.assets : [];
+    const targetAsset = isPortable
+      ? assets.find((a) => /^Autowerk-Portable-.*\.exe$/i.test(a.name)) ||
+        assets.find((a) => /^Autowerk-Setup-.*\.exe$/i.test(a.name))
+      : assets.find((a) => /^Autowerk-Setup-.*\.exe$/i.test(a.name)) ||
+        assets.find((a) => /\.exe$/i.test(a.name));
+
+    const parentWin = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
+    const buttons = targetAsset
+      ? ['Jetzt herunterladen & installieren', 'Auf GitHub ansehen', 'Später']
+      : ['Auf GitHub herunterladen', 'Später'];
+
+    const choice = await dialog.showMessageBox(parentWin, {
+      type: 'info',
+      title: 'Update für Autowerk verfügbar',
+      message: `Neue Version ${latestTag} verfügbar!`,
+      detail:
+        `Aktuell installiert: v${currentVer}\n` +
+        `Neue Version: ${latestTag}\n` +
+        (targetAsset
+          ? `Datei: ${targetAsset.name} (${(targetAsset.size / 1048576).toFixed(1)} MB)\n\n`
+          : '\n') +
+        (release.name ? `${release.name}` : ''),
+      buttons,
+      defaultId: 0,
+      cancelId: buttons.length - 1,
+    });
+
+    if (targetAsset && choice.response === 0) {
+      const destDir = isPortable ? app.getPath('downloads') : app.getPath('temp');
+      const destPath = path.join(destDir, targetAsset.name);
+      try {
+        await downloadFileWithProgress(targetAsset.browser_download_url, destPath, targetAsset.size);
+      } catch (dlErr) {
+        if (parentWin) {
+          await dialog.showMessageBox(parentWin, {
+            type: 'error',
+            title: 'Update-Download fehlgeschlagen',
+            message: 'Das Update konnte nicht heruntergeladen werden.',
+            detail: dlErr instanceof Error ? dlErr.message : String(dlErr),
+          });
+        }
+        return { status: 'error', error: dlErr instanceof Error ? dlErr.message : String(dlErr) };
+      }
+
+      if (isPortable) {
+        shell.showItemInFolder(destPath);
+        if (parentWin) {
+          await dialog.showMessageBox(parentWin, {
+            type: 'info',
+            title: 'Portable-Update heruntergeladen',
+            message: `${targetAsset.name} wurde im Downloads-Ordner gespeichert.`,
+            detail: 'Schließe Autowerk und starte die neue Portable-Datei.',
+          });
+        }
+        return { status: 'downloaded', path: destPath };
+      }
+
+      // Installiertes Setup starten und laufende App sauber beenden
+      stopLocalServer();
+      const installer = spawn(destPath, [], {
+        detached: true,
+        stdio: 'ignore',
+      });
+      installer.unref();
+      isQuitting = true;
+      app.quit();
+      return { status: 'installing', path: destPath };
+    }
+
+    if (
+      (targetAsset && choice.response === 1) ||
+      (!targetAsset && choice.response === 0)
+    ) {
+      if (release.html_url) shell.openExternal(release.html_url);
+    }
+
+    return { status: 'available', latestVersion: latestTag };
+  } catch (err) {
+    if (interactive && mainWindow && !mainWindow.isDestroyed()) {
+      await dialog.showMessageBox(mainWindow, {
+        type: 'warning',
+        title: 'Update-Prüfung fehlgeschlagen',
+        message: 'Konnte GitHub Releases aktuell nicht abrufen.',
+        detail: err instanceof Error ? err.message : String(err),
+      });
+    }
+    return { status: 'error', error: err instanceof Error ? err.message : String(err) };
+  } finally {
+    isCheckingUpdates = false;
+  }
+}
 
 function loadConfig() {
   const defaults = {
@@ -253,6 +445,13 @@ function updateTrayMenu() {
         if (mainWindow) mainWindow.webContents.reload();
       },
     },
+    {
+      label: 'Nach Updates suchen…',
+      click: () => {
+        showMainWindow();
+        void checkForUpdates(true);
+      },
+    },
     { type: 'separator' },
     {
       label: 'Autowerk beenden',
@@ -334,9 +533,14 @@ function buildAppMenu() {
       label: 'Hilfe',
       submenu: [
         {
-          label: 'GitHub Repository öffnen',
-          click: () => shell.openExternal('https://github.com/luk4s0301/autowerk-app'),
+          label: 'Nach Updates suchen…',
+          click: () => void checkForUpdates(true),
         },
+        {
+          label: 'GitHub Repository öffnen',
+          click: () => shell.openExternal(`https://github.com/${GITHUB_REPO}`),
+        },
+        { type: 'separator' },
         {
           label: 'Über Autowerk Desktop',
           click: () => {
@@ -487,10 +691,16 @@ function createWindow() {
     // Erster Start: Connect-Bildschirm anzeigen
     loadConnectScreen();
   })();
+
+  // Automatische, stille Update-Prüfung 6 Sekunden nach dem Start
+  setTimeout(() => {
+    void checkForUpdates(false);
+  }, 6000);
 }
 
 // IPC Handlers für connect.html
 ipcMain.handle('desktop:get-config', () => loadConfig());
+ipcMain.handle('desktop:check-updates', () => checkForUpdates(true));
 ipcMain.handle('desktop:app-info', () => ({
   version: app.getVersion(),
   dataDir: LOCAL_DATA_DIR,

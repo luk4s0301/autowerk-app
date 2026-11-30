@@ -218,7 +218,14 @@
 
     <div class="footer">
       <span id="versionLabel">Autowerk Desktop</span>
-      <span>Server später jederzeit via Strg + , wechseln</span>
+      <span>
+        <button
+          type="button"
+          id="updateBtn"
+          style="background:none;border:0;color:#38bdf8;font:inherit;font-weight:600;cursor:pointer;padding:0;margin-right:10px;"
+        >Nach Updates suchen</button>
+        Server wechseln: Strg + ,
+      </span>
     </div>
   </div>
 
@@ -328,6 +335,10 @@
         setBusy(false);
         localBtn.textContent = 'Lokal starten';
       }
+    });
+
+    document.getElementById('updateBtn').addEventListener('click', () => {
+      void window.autowerkDesktop.checkForUpdates();
     });
 
     init();

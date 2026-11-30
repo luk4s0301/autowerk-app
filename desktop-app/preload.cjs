@@ -7,4 +7,5 @@ contextBridge.exposeInMainWorld('autowerkDesktop', {
   startLocalMode: () => ipcRenderer.invoke('desktop:start-local'),
   openExternal: (url) => ipcRenderer.invoke('desktop:open-external', url),
   getAppInfo: () => ipcRenderer.invoke('desktop:app-info'),
+  checkForUpdates: () => ipcRenderer.invoke('desktop:check-updates'),
 });

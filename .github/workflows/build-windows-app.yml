@@ -1,0 +1,52 @@
+name: Build Windows Desktop App (.exe)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'desktop-app/**'
+      - 'src/**'
+      - 'server/**'
+      - 'shared/**'
+      - 'package.json'
+      - '.github/workflows/build-windows-app.yml'
+
+jobs:
+  build-windows-exe:
+    name: Build Windows Installer & Portable (.exe)
+    runs-on: windows-latest
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+
+      - name: Node.js 24 einrichten
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Hauptprojekt bauen (Frontend & Server)
+        run: |
+          npm ci
+          npm run build
+
+      - name: Desktop-App Abhängigkeiten installieren & EXE bauen
+        working-directory: desktop-app
+        shell: pwsh
+        run: |
+          npm install --no-audit --no-fund
+          if (-not (Test-Path "node_modules/electron/dist/electron.exe")) {
+            node node_modules/electron/install.js
+          }
+          npm run build:win
+
+      - name: Windows Setup & Portable EXE als Artefakt hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: Autowerk-Windows-EXE
+          path: |
+            desktop-app/out/Autowerk-Setup-*.exe
+            desktop-app/out/Autowerk-Portable-*.exe
+          retention-days: 30

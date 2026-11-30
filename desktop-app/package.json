@@ -1,0 +1,78 @@
+{
+  "name": "autowerk-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Autowerk Windows Desktop-App — verbindet sich mit deinem Home-Assistant-/Autowerk-Server oder läuft lokal",
+  "main": "main.cjs",
+  "author": "Lukas (luk4s0301)",
+  "license": "MIT",
+  "scripts": {
+    "prepare:bundle": "node scripts/prepare.cjs",
+    "start": "npm run prepare:bundle && electron .",
+    "build:win": "npm run prepare:bundle && electron-builder --win --x64",
+    "build:win:dir": "npm run prepare:bundle && electron-builder --win --x64 --dir"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "multer": "^2.0.2",
+    "qrcode": "^1.5.4",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "de.autowerk.desktop",
+    "productName": "Autowerk",
+    "copyright": "Copyright © 2026 Autowerk",
+    "npmRebuild": false,
+    "directories": {
+      "output": "out",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "connect.html",
+      "build/icon.png",
+      "build/icon.ico",
+      "bundled/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "asarUnpack": [
+      "bundled/dist-server/**/*"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ],
+      "artifactName": "Autowerk-${target}-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Autowerk",
+      "installerLanguages": ["de_DE", "en_US"],
+      "language": "1031",
+      "uninstallDisplayName": "Autowerk — Fahrzeug- & Wartungsassistent",
+      "artifactName": "Autowerk-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Autowerk-Portable-${version}.${ext}"
+    }
+  }
+}

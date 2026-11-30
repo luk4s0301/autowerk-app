@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Autowerk — Mit Server verbinden</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 20% 15%, rgba(37, 99, 235, 0.25), transparent 45%),
+                  radial-gradient(circle at 85% 80%, rgba(14, 165, 233, 0.18), transparent 45%),
+                  #0b1120;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .card {
+      width: 100%;
+      max-width: 560px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 24px;
+      padding: 32px;
+      box-shadow: 0 28px 60px -20px rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(18px);
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+    .logo {
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      box-shadow: 0 10px 24px rgba(37, 99, 235, 0.4);
+    }
+    h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+    .sub { font-size: 13px; color: #94a3b8; margin-top: 3px; }
+    .banner {
+      display: none;
+      margin-bottom: 18px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      line-height: 1.45;
+      border: 1px solid rgba(248, 113, 113, 0.4);
+      background: rgba(127, 29, 29, 0.35);
+      color: #fecaca;
+    }
+    .banner.ok {
+      border-color: rgba(52, 211, 153, 0.45);
+      background: rgba(6, 78, 59, 0.35);
+      color: #a7f3d0;
+    }
+    .banner.show { display: block; }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #94a3b8;
+      margin-bottom: 8px;
+    }
+    .input-row {
+      display: flex;
+      gap: 8px;
+    }
+    input[type="text"] {
+      flex: 1;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      color: #f8fafc;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 14px;
+      font-family: 'Cascadia Code', Consolas, monospace;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input[type="text"]:focus {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+    }
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+      margin-bottom: 18px;
+    }
+    .preset {
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      color: #cbd5e1;
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .preset:hover {
+      border-color: #38bdf8;
+      color: #fff;
+      background: rgba(37, 99, 235, 0.25);
+    }
+    .actions {
+      display: flex;
+      gap: 10px;
+    }
+    button.btn {
+      flex: 1;
+      border: 0;
+      border-radius: 13px;
+      padding: 12px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.15s, background 0.15s;
+    }
+    button.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.primary {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: #fff;
+      box-shadow: 0 8px 20px -6px rgba(37, 99, 235, 0.65);
+    }
+    button.primary:hover:not(:disabled) { background: linear-gradient(135deg, #3b82f6, #1d4ed8); }
+    button.secondary {
+      background: rgba(30, 41, 59, 0.95);
+      color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      flex: 0 0 auto;
+    }
+    button.secondary:hover:not(:disabled) { background: rgba(51, 65, 85, 0.95); }
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 22px 0;
+      color: #64748b;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .divider::before, .divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: rgba(148, 163, 184, 0.18);
+    }
+    .local-box {
+      background: rgba(30, 41, 59, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .local-box h3 { font-size: 14px; font-weight: 700; }
+    .local-box p { font-size: 12px; color: #94a3b8; margin-top: 3px; line-height: 1.4; }
+    .footer {
+      margin-top: 18px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #64748b;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <img src="build/icon.png" alt="Autowerk" class="logo" />
+      <div>
+        <h1>Autowerk für Windows</h1>
+        <p class="sub">Verbinde dich mit deinem Home-Assistant-Server oder starte lokal</p>
+      </div>
+    </div>
+
+    <div id="banner" class="banner"></div>
+
+    <label for="serverUrl">Autowerk-Server Adresse (Home Assistant / Heimnetz)</label>
+    <div class="input-row">
+      <input
+        id="serverUrl"
+        type="text"
+        placeholder="http://homeassistant.local:3140"
+        autocomplete="off"
+      />
+    </div>
+
+    <div class="presets" id="presets">
+      <button type="button" class="preset" data-url="http://homeassistant.local:3140">homeassistant.local:3140</button>
+      <button type="button" class="preset" data-url="http://localhost:3140">localhost:3140</button>
+    </div>
+
+    <div class="actions">
+      <button type="button" id="testBtn" class="btn secondary">Verbindung testen</button>
+      <button type="button" id="connectBtn" class="btn primary">Mit Server verbinden</button>
+    </div>
+
+    <div class="divider">oder ohne Server direkt auf diesem Laptop</div>
+
+    <div class="local-box">
+      <div>
+        <h3>Eingebauter lokaler Modus</h3>
+        <p>Startet Autowerk komplett eigenständig auf diesem PC (Daten liegen in AppData\Autowerk).</p>
+      </div>
+      <button type="button" id="localBtn" class="btn secondary">Lokal starten</button>
+    </div>
+
+    <div class="footer">
+      <span id="versionLabel">Autowerk Desktop</span>
+      <span>Server später jederzeit via Strg + , wechseln</span>
+    </div>
+  </div>
+
+  <script>
+    const input = document.getElementById('serverUrl');
+    const banner = document.getElementById('banner');
+    const testBtn = document.getElementById('testBtn');
+    const connectBtn = document.getElementById('connectBtn');
+    const localBtn = document.getElementById('localBtn');
+    const presetsEl = document.getElementById('presets');
+    const versionLabel = document.getElementById('versionLabel');
+
+    function showBanner(msg, isOk = false) {
+      banner.textContent = msg;
+      banner.className = 'banner show' + (isOk ? ' ok' : '');
+    }
+    function hideBanner() {
+      banner.className = 'banner';
+    }
+    function setBusy(busy) {
+      testBtn.disabled = busy;
+      connectBtn.disabled = busy;
+      localBtn.disabled = busy;
+    }
+
+    async function init() {
+      const params = new URLSearchParams(window.location.search);
+      const errParam = params.get('error');
+      if (errParam) showBanner(errParam, false);
+
+      const [cfg, info] = await Promise.all([
+        window.autowerkDesktop.getConfig(),
+        window.autowerkDesktop.getAppInfo(),
+      ]);
+      input.value = cfg.serverUrl || 'http://homeassistant.local:3140';
+      versionLabel.textContent = `Autowerk Desktop v${info.version}`;
+
+      if (!info.hasBundledServer) {
+        localBtn.disabled = true;
+        localBtn.textContent = 'Nicht verfügbar';
+      }
+
+      const urls = Array.from(new Set([
+        'http://homeassistant.local:3140',
+        ...(cfg.recentUrls || []),
+        'http://localhost:3140',
+      ])).slice(0, 5);
+
+      presetsEl.innerHTML = '';
+      for (const u of urls) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'preset';
+        b.textContent = u.replace(/^https?:\/\//i, '');
+        b.addEventListener('click', () => { input.value = u; hideBanner(); });
+        presetsEl.appendChild(b);
+      }
+    }
+
+    testBtn.addEventListener('click', async () => {
+      hideBanner();
+      setBusy(true);
+      testBtn.textContent = 'Prüfe…';
+      try {
+        const res = await window.autowerkDesktop.testConnection(input.value);
+        if (res.ok) {
+          showBanner(`Erreichbar! Autowerk Server v${res.version} unter ${res.url} gefunden.`, true);
+        } else {
+          showBanner(`Verbindung fehlgeschlagen: ${res.error}`, false);
+        }
+      } finally {
+        setBusy(false);
+        testBtn.textContent = 'Verbindung testen';
+      }
+    });
+
+    async function doConnect() {
+      hideBanner();
+      setBusy(true);
+      connectBtn.textContent = 'Verbinde…';
+      try {
+        const res = await window.autowerkDesktop.connectRemote(input.value);
+        if (!res.ok) {
+          showBanner(`Verbindung fehlgeschlagen: ${res.error}`, false);
+        }
+      } finally {
+        setBusy(false);
+        connectBtn.textContent = 'Mit Server verbinden';
+      }
+    }
+
+    connectBtn.addEventListener('click', doConnect);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') doConnect();
+    });
+
+    localBtn.addEventListener('click', async () => {
+      hideBanner();
+      setBusy(true);
+      localBtn.textContent = 'Starte lokal…';
+      try {
+        const res = await window.autowerkDesktop.startLocalMode();
+        if (!res.ok) {
+          showBanner(res.error || 'Lokaler Start fehlgeschlagen.', false);
+        }
+      } finally {
+        setBusy(false);
+        localBtn.textContent = 'Lokal starten';
+      }
+    });
+
+    init();
+  </script>
+</body>
+</html>

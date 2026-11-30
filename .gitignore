@@ -15,3 +15,7 @@ android-app/app/build/
 android-app/*.apk
 mobile-app/node_modules/
 mobile-app/.expo/
+desktop-app/node_modules/
+desktop-app/bundled/
+desktop-app/build/
+desktop-app/out/
